@@ -17,7 +17,7 @@ example clients.
 
 ## Run the tests
 
-From inside the `freelance_manager` folder:
+From inside the `Software Engineering Project` folder:
 
 ```
 python -m pytest -q
