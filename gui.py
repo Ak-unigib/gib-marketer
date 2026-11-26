@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import customtkinter as ctk
 
-from invoices import money, owed_by_client
+from invoices import PAYMENT_METHODS, money, owed_by_client
 from sample_data import load_sample_data
 
 ctk.set_appearance_mode("light")
@@ -167,15 +167,17 @@ def status_text(invoice, today):
     return f"●  Due {invoice.due_date:%d %b}"
 
 
-INVOICE_COLUMNS = [("No.", 80, "w"), ("Client", 180, "w"),
-                   ("Issued", 90, "w"), ("Hours", 60, "e"),
-                   ("Total", 100, "e"), ("Status", 200, "w")]
+INVOICE_COLUMNS = [("No.", 70, "w"), ("Client", 150, "w"),
+                   ("Issued", 70, "w"), ("Hours", 55, "e"),
+                   ("Total", 90, "e"), ("Status", 190, "w"),
+                   ("Payment proof", 220, "w")]
 
 
 def invoice_rows(invoices, today):
     return [(inv.id, (inv.number, inv.client_name, f"{inv.issue_date:%d %b}",
                       f"{inv.hours:g}", money(inv.total),
-                      status_text(inv, today)), (inv.status(today),))
+                      status_text(inv, today), inv.proof),
+             (inv.status(today),))
             for inv in invoices]
 
 
@@ -523,6 +525,62 @@ class HoursPage(Page):
         self.app.refresh_all()
 
 
+class PaymentDialog(ctk.CTkToplevel):
+    """Asks how the client paid before an invoice is marked as paid."""
+
+    def __init__(self, page, invoice):
+        super().__init__(page)
+        self.page = page
+        self.invoice = invoice
+        self.title("Confirm payment")
+        self.geometry("440x360")
+        self.resizable(False, False)
+        self.configure(fg_color=THEME["card"])
+        self.transient(page.winfo_toplevel())
+
+        label(self, f"Confirm payment for {invoice.number}", 18, True).pack(
+            anchor="w", padx=26, pady=(24, 2))
+        label(self, f"{invoice.client_name}  ·  {money(invoice.total)}", 13,
+              colour=THEME["muted"]).pack(anchor="w", padx=26, pady=(0, 18))
+        label(self, "How did they pay?", 12, colour=THEME["muted"]).pack(
+            anchor="w", padx=26)
+        self.method = ctk.CTkOptionMenu(
+            self, values=list(PAYMENT_METHODS), width=200, height=36,
+            corner_radius=8, font=font(13), dropdown_font=font(13),
+            fg_color=THEME["bg"], text_color=THEME["text"],
+            button_color=THEME["accent_soft"],
+            button_hover_color=THEME["line"])
+        self.method.pack(anchor="w", padx=26, pady=(2, 14))
+        label(self, "Reference (your proof of payment)", 12,
+              colour=THEME["muted"]).pack(anchor="w", padx=26)
+        self.reference = entry(self, "Bank reference, or 'Client emailed "
+                               "27 Nov'", 388)
+        self.reference.pack(anchor="w", padx=26, pady=(2, 22))
+
+        buttons = ctk.CTkFrame(self, fg_color="transparent")
+        buttons.pack(fill="x", padx=26)
+        button(buttons, "✔  Confirm payment", self.confirm, primary=True,
+               width=180).pack(side="right")
+        button(buttons, "Cancel", self.destroy, width=100).pack(
+            side="right", padx=10)
+        self.after(150, self.take_focus)
+
+    def take_focus(self):
+        """Keep the pop-up in front until it is closed."""
+        try:
+            self.grab_set()
+            self.reference.focus_set()
+        except Exception:  # the window may not be visible yet
+            pass
+
+    def confirm(self):
+        if run_safely(lambda: self.page.repo.mark_paid(
+                self.invoice.id, self.page.app.today(), self.method.get(),
+                self.reference.get())):
+            self.destroy()
+            self.page.app.refresh_all()
+
+
 FILTERS = {"All": None, "Unpaid": ("Due", "Overdue"), "Overdue": ("Overdue",),
            "Paid": ("Paid",)}
 
@@ -600,11 +658,17 @@ class InvoicesPage(Page):
             self.app.refresh_all()
 
     def mark_paid(self):
+        """Open the Confirm payment box for the chosen invoice."""
         invoice_id = self.chosen()
-        if invoice_id is not None:
-            run_safely(lambda: self.repo.mark_paid(invoice_id,
-                                                   self.app.today()))
-            self.app.refresh_all()
+        if invoice_id is None:
+            return None
+        invoice = self.repo.get_invoice(invoice_id)
+        if invoice.paid:
+            messagebox.showinfo("Invoices",
+                                f"{invoice.number} is already paid.")
+            return None
+        self.dialog = PaymentDialog(self, invoice)
+        return self.dialog
 
     def mark_unpaid(self):
         invoice_id = self.chosen()

@@ -36,5 +36,6 @@ def load_sample_data(repo, today):
             invoice = repo.create_invoice(
                 ids[name], today - timedelta(days=invoiced))
             if paid is not None:
-                repo.mark_paid(invoice.id, today - timedelta(days=paid))
+                repo.mark_paid(invoice.id, today - timedelta(days=paid),
+                               "Bank transfer", "Ref HG-001")
     return len(ids)
