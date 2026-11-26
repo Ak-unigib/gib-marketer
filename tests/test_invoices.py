@@ -7,9 +7,9 @@ import pytest
 
 from invoices import (check_name, days_late, hours_in_month, invoice_number,
                       invoice_status, invoice_text, invoice_total,
-                      is_overdue, money, paid_in_month, parse_date,
-                      parse_hours, parse_rate, payment_due_date, same_month,
-                      sum_overdue, sum_unpaid)
+                      is_overdue, money, owed_by_client, paid_in_month,
+                      parse_date, parse_hours, parse_rate, payment_due_date,
+                      same_month, sum_overdue, sum_unpaid)
 
 TODAY = date(2026, 11, 26)
 LAST_WEEK = date(2026, 11, 19)
@@ -22,6 +22,13 @@ class FakeInvoice:
     paid: bool
     due_date: date
     paid_date: date | None = None
+
+
+@dataclass
+class NamedInvoice:
+    client_name: str
+    total: float
+    paid: bool
 
 
 @dataclass
@@ -58,6 +65,15 @@ def test_sum_overdue_only_counts_late_unpaid_invoices():
                 FakeInvoice(150, False, NEXT_WEEK),
                 FakeInvoice(250, False, LAST_WEEK)]
     assert sum_overdue(invoices, TODAY) == 250
+
+
+def test_owed_by_client_adds_up_unpaid_invoices_biggest_first():
+    invoices = [NamedInvoice("Rock Café", 150, False),
+                NamedInvoice("Harbour Gym", 200, True),
+                NamedInvoice("Bayside Bakery", 250, False),
+                NamedInvoice("Rock Café", 120, False)]
+    assert owed_by_client(invoices) == [("Rock Café", 270),
+                                        ("Bayside Bakery", 250)]
 
 
 def test_paid_in_month_uses_the_payment_date():

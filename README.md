@@ -1,6 +1,6 @@
-# Freelance Manager
+# Gib Marketer
 
-A desktop app for a freelance digital marketer to keep track of clients,
+Gib Marketer is a desktop app for a freelance digital marketer to keep track of clients,
 hours worked and invoices, and to see who has and hasn't paid.
 
 Built with Python, CustomTkinter (GUI), SQLite (database) and PyTest (tests).

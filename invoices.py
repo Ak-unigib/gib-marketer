@@ -49,6 +49,16 @@ def sum_overdue(invoices, today):
                           if is_overdue(inv.paid, inv.due_date, today)))
 
 
+def owed_by_client(invoices):
+    """Unpaid money per client, biggest first: [(name, amount), ...]."""
+    owed = {}
+    for inv in invoices:
+        if not inv.paid:
+            owed[inv.client_name] = owed.get(inv.client_name, 0) + inv.total
+    return sorted(((name, to_pennies(amount)) for name, amount in
+                   owed.items()), key=lambda pair: (-pair[1], pair[0]))
+
+
 def paid_in_month(invoices, today):
     """Money received in the same month as today."""
     return to_pennies(sum(inv.total for inv in invoices

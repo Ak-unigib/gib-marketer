@@ -1,4 +1,4 @@
-"""Start Freelance Manager: python main.py"""
+"""Start Gib Marketer: python main.py"""
 
 from database import Database
 from gui import FreelanceApp
