@@ -13,8 +13,6 @@ PAYMENT_DAYS = 14      # days a client has to pay an invoice
 MAX_HOURS = 24.0       # the most hours one piece of work can be
 MAX_RATE = 1000.0      # the highest hourly rate the app accepts
 MAX_NAME = 60          # longest client name
-MAX_REFERENCE = 80     # longest payment reference
-PAYMENT_METHODS = ("Bank transfer", "Cash", "Card", "PayPal")
 
 
 # ---------------------------------------------------------------- money
@@ -126,13 +124,11 @@ def invoice_number(existing_count):
     return f"INV-{existing_count + 1:03d}"
 
 
-def invoice_text(number, client_name, issue_date, due_date, entries, rate,
-                 payment=None):
+def invoice_text(number, client_name, issue_date, due_date, entries, rate):
     """Plain-text invoice that can be saved and sent to a client.
 
     Args:
         entries: a list of (work_date, description, hours) tuples.
-        payment: (paid_date, method, reference) once the client has paid.
     """
     hours = round(sum(entry[2] for entry in entries), 2)
     lines = [
@@ -154,10 +150,6 @@ def invoice_text(number, client_name, issue_date, due_date, entries, rate,
         f"{'Rate per hour':<46}{money(rate):>7}",
         f"{'AMOUNT DUE':<41}{money(invoice_total(hours, rate)):>12}",
     ]
-    if payment is not None:
-        paid_date, method, reference = payment
-        lines += ["", f"PAID on {paid_date.isoformat()} by {method}",
-                  f"Reference: {reference}"]
     return "\n".join(lines)
 
 
@@ -194,24 +186,6 @@ def parse_date(text):
     except ValueError:
         raise ValueError(
             "Use the date format YYYY-MM-DD, like 2026-11-26.") from None
-
-
-def check_payment(method, reference):
-    """Return a tidy (method, reference) pair, or raise ValueError.
-
-    The reference is the proof of payment, for example the bank reference
-    or "Client emailed 27 Nov", so it can't be left empty.
-    """
-    if method not in PAYMENT_METHODS:
-        raise ValueError("Choose how the client paid.")
-    reference = " ".join(reference.split())
-    if not reference:
-        raise ValueError("Add a reference as proof, like the bank reference "
-                         "or 'Client emailed 27 Nov'.")
-    if len(reference) > MAX_REFERENCE:
-        raise ValueError(
-            f"Keep the reference under {MAX_REFERENCE} characters.")
-    return method, reference
 
 
 def check_name(text):

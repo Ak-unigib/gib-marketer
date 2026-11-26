@@ -26,21 +26,6 @@ def test_all_tables_are_created():
     database.close()
 
 
-def test_old_database_gets_the_new_payment_columns(tmp_path):
-    path = tmp_path / "old.db"
-    old = Database(str(path))
-    old.connection.executescript(
-        "DROP TABLE time_entries; DROP TABLE invoices; "
-        "CREATE TABLE invoices (id INTEGER PRIMARY KEY, number TEXT, "
-        "paid INTEGER, paid_date TEXT);")
-    old.close()
-    upgraded = Database(str(path))
-    columns = {row["name"] for row in
-               upgraded.fetch_all("PRAGMA table_info(invoices)")}
-    assert {"payment_method", "payment_reference"} <= columns
-    upgraded.close()
-
-
 def test_default_settings(repo):
     assert repo.get_rate() == 25
     assert repo.get_payment_days() == 14
@@ -173,39 +158,14 @@ def test_new_rate_only_changes_new_invoices(repo, client_id):
     assert second.total == 120
 
 
-def test_mark_paid_saves_proof_of_payment(repo, client_id):
+def test_mark_paid_and_undo(repo, client_id):
     repo.log_hours(client_id, days_ago(1), "Posts", "2")
     invoice = repo.create_invoice(client_id, TODAY)
-    invoice = repo.mark_paid(invoice.id, TODAY, "Bank transfer",
-                             "  Ref   RC-001 ")
-    assert invoice.paid and invoice.paid_date == TODAY
-    assert invoice.payment_method == "Bank transfer"
-    assert invoice.payment_reference == "Ref RC-001"
-    assert invoice.proof == "Bank transfer · Ref RC-001"
-
-
-def test_mark_paid_needs_a_reference(repo, client_id):
-    repo.log_hours(client_id, days_ago(1), "Posts", "2")
-    invoice = repo.create_invoice(client_id, TODAY)
-    with pytest.raises(ValueError, match="reference"):
-        repo.mark_paid(invoice.id, TODAY, "Cash", "   ")
-    assert not repo.get_invoice(invoice.id).paid
-
-
-def test_mark_paid_needs_a_known_method(repo, client_id):
-    repo.log_hours(client_id, days_ago(1), "Posts", "2")
-    invoice = repo.create_invoice(client_id, TODAY)
-    with pytest.raises(ValueError, match="how the client paid"):
-        repo.mark_paid(invoice.id, TODAY, "Cheque", "Ref 1")
-
-
-def test_mark_unpaid_clears_the_proof(repo, client_id):
-    repo.log_hours(client_id, days_ago(1), "Posts", "2")
-    invoice = repo.create_invoice(client_id, TODAY)
-    repo.mark_paid(invoice.id, TODAY, "Card", "Receipt 55")
-    invoice = repo.mark_unpaid(invoice.id)
+    repo.mark_paid(invoice.id, TODAY)
+    assert repo.get_invoice(invoice.id).paid_date == TODAY
+    repo.mark_unpaid(invoice.id)
+    invoice = repo.get_invoice(invoice.id)
     assert not invoice.paid and invoice.paid_date is None
-    assert invoice.payment_method is None and invoice.proof == ""
 
 
 def test_unpaid_invoice_becomes_overdue(repo, client_id):
@@ -218,8 +178,7 @@ def test_unpaid_invoice_becomes_overdue(repo, client_id):
 def test_paid_invoice_past_its_due_date_shows_paid(repo, client_id):
     repo.log_hours(client_id, days_ago(30), "Posts", "2")
     invoice = repo.create_invoice(client_id, TODAY - timedelta(days=20))
-    repo.mark_paid(invoice.id, TODAY - timedelta(days=10), "Cash",
-                   "Paid in person")
+    repo.mark_paid(invoice.id, TODAY - timedelta(days=10))
     invoice = repo.get_invoice(invoice.id)
     assert invoice.status(TODAY) == "Paid"
     assert invoice.days_late(TODAY) == 0
@@ -231,16 +190,6 @@ def test_export_invoice(repo, client_id):
     text = repo.export_invoice(invoice.id)
     assert "INV-001" in text and "Instagram posts" in text
     assert "£150.00" in text
-    assert "PAID" not in text
-
-
-def test_export_paid_invoice_shows_the_proof(repo, client_id):
-    repo.log_hours(client_id, days_ago(2), "Instagram posts", "6")
-    invoice = repo.create_invoice(client_id, TODAY)
-    repo.mark_paid(invoice.id, TODAY, "PayPal", "PayPal ID 7XK21")
-    text = repo.export_invoice(invoice.id)
-    assert "PAID on 2026-11-26 by PayPal" in text
-    assert "PayPal ID 7XK21" in text
 
 
 def test_missing_invoice_is_an_error(repo):
@@ -270,13 +219,6 @@ def test_sample_data_statuses(repo):
                 for inv in repo.list_invoices()}
     assert statuses == {"Harbour Gym": "Paid", "Bayside Bakery": "Overdue",
                         "Rock Café": "Due", "Main Street Barber": "Due"}
-
-
-def test_sample_data_paid_invoice_has_proof(repo):
-    load_sample_data(repo, TODAY)
-    [paid] = [inv for inv in repo.list_invoices() if inv.paid]
-    assert paid.client_name == "Harbour Gym"
-    assert paid.payment_method == "Bank transfer"
 
 
 def test_sample_data_leaves_some_hours_unbilled(repo):

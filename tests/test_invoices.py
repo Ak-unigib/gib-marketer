@@ -5,12 +5,12 @@ from datetime import date
 
 import pytest
 
-from invoices import (check_name, check_payment, days_late, hours_in_month,
-                      invoice_number, invoice_status, invoice_text,
-                      invoice_total, is_overdue, money, next_working_day,
-                      owed_by_client, paid_in_month, parse_date, parse_hours,
-                      parse_rate, payment_due_date, same_month, sum_overdue,
-                      sum_unpaid)
+from invoices import (check_name, days_late, hours_in_month, invoice_number,
+                      invoice_status, invoice_text, invoice_total,
+                      is_overdue, money, next_working_day, owed_by_client,
+                      paid_in_month,
+                      parse_date, parse_hours, parse_rate, payment_due_date,
+                      same_month, sum_overdue, sum_unpaid)
 
 TODAY = date(2026, 11, 26)
 LAST_WEEK = date(2026, 11, 19)
@@ -204,18 +204,6 @@ def test_parse_date():
 def test_parse_date_rejects_other_formats(text):
     with pytest.raises(ValueError):
         parse_date(text)
-
-
-def test_check_payment_tidies_the_reference():
-    assert check_payment("Cash", "  paid  in person ") == (
-        "Cash", "paid in person")
-
-
-@pytest.mark.parametrize("method, reference", [
-    ("Cheque", "Ref 1"), ("", "Ref 1"), ("Cash", ""), ("Card", "x" * 81)])
-def test_check_payment_rejects_bad_input(method, reference):
-    with pytest.raises(ValueError):
-        check_payment(method, reference)
 
 
 def test_check_name_tidies_spaces():

@@ -26,9 +26,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     rate        REAL NOT NULL,
     total       REAL NOT NULL,
     paid        INTEGER NOT NULL DEFAULT 0,
-    paid_date   TEXT,
-    payment_method     TEXT,
-    payment_reference  TEXT
+    paid_date   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (
@@ -47,13 +45,6 @@ CREATE TABLE IF NOT EXISTS settings (
 """
 
 
-# Columns added after the first version of the app. An older database file
-# gets them added automatically, so nobody loses their saved data.
-NEW_COLUMNS = {
-    "invoices": [("payment_method", "TEXT"), ("payment_reference", "TEXT")],
-}
-
-
 class Database:
     """A small wrapper around one SQLite connection."""
 
@@ -66,22 +57,7 @@ class Database:
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.executescript(SCHEMA)
-        self._add_new_columns()
         self.connection.commit()
-
-    def _add_new_columns(self):
-        """Upgrade a database made by an older version of the app.
-
-        The table and column names come from NEW_COLUMNS above, never from
-        the user, so building this SQL from them is safe.
-        """
-        for table, columns in NEW_COLUMNS.items():
-            existing = {row["name"] for row in
-                        self.fetch_all(f"PRAGMA table_info({table})")}
-            for name, kind in columns:
-                if name not in existing:
-                    self.connection.execute(
-                        f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
     def execute(self, sql, params=()):
         """Run an INSERT, UPDATE or DELETE, save it, and return the new id.

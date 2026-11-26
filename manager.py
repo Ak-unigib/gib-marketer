@@ -8,8 +8,7 @@ screens only talk to it (Orthogonality). The date is always passed in as
 from dataclasses import dataclass
 from datetime import date
 
-from invoices import (DEFAULT_RATE, PAYMENT_DAYS, check_name, check_payment,
-                      days_late,
+from invoices import (DEFAULT_RATE, PAYMENT_DAYS, check_name, days_late,
                       hours_in_month, invoice_number, invoice_status,
                       invoice_text, invoice_total, paid_in_month, parse_date,
                       parse_hours, parse_rate, payment_due_date, sum_overdue,
@@ -59,15 +58,6 @@ class Invoice:
     total: float
     paid: bool
     paid_date: date | None
-    payment_method: str | None = None
-    payment_reference: str | None = None
-
-    @property
-    def proof(self):
-        """How the client paid, for example "Bank transfer · Ref 123"."""
-        if not self.paid or not self.payment_method:
-            return ""
-        return f"{self.payment_method} · {self.payment_reference}"
 
     def status(self, today):
         """"Overdue", "Paid" or "Due" on the given day."""
@@ -248,24 +238,19 @@ class FreelanceRepository:
             (invoice_id, client_id))
         return self.get_invoice(invoice_id)
 
-    def mark_paid(self, invoice_id, today, method, reference):
-        """Record that the client has paid, with proof of how they paid."""
+    def mark_paid(self, invoice_id, today):
+        """Record that the client has paid."""
         self.get_invoice(invoice_id)
-        method, reference = check_payment(method, reference)
         self.db.execute(
-            "UPDATE invoices SET paid = 1, paid_date = ?, payment_method = ?, "
-            "payment_reference = ? WHERE id = ?",
-            (today.isoformat(), method, reference, invoice_id))
-        return self.get_invoice(invoice_id)
+            "UPDATE invoices SET paid = 1, paid_date = ? WHERE id = ?",
+            (today.isoformat(), invoice_id))
 
     def mark_unpaid(self, invoice_id):
         """Undo a payment that was marked by mistake."""
         self.get_invoice(invoice_id)
         self.db.execute(
-            "UPDATE invoices SET paid = 0, paid_date = NULL, "
-            "payment_method = NULL, payment_reference = NULL WHERE id = ?",
+            "UPDATE invoices SET paid = 0, paid_date = NULL WHERE id = ?",
             (invoice_id,))
-        return self.get_invoice(invoice_id)
 
     def list_invoices(self):
         """Every invoice, newest first."""
@@ -297,13 +282,9 @@ class FreelanceRepository:
         invoice = self.get_invoice(invoice_id)
         entries = [(e.work_date, e.description, e.hours)
                    for e in reversed(self.list_entries(invoice_id=invoice_id))]
-        payment = None
-        if invoice.paid and invoice.payment_method:
-            payment = (invoice.paid_date, invoice.payment_method,
-                       invoice.payment_reference)
         return invoice_text(invoice.number, invoice.client_name,
                             invoice.issue_date, invoice.due_date, entries,
-                            invoice.rate, payment)
+                            invoice.rate)
 
     # ----------------------------------------------------------- dashboard
 
