@@ -7,7 +7,8 @@ import pytest
 
 from invoices import (check_name, days_late, hours_in_month, invoice_number,
                       invoice_status, invoice_text, invoice_total,
-                      is_overdue, money, owed_by_client, paid_in_month,
+                      is_overdue, money, next_working_day, owed_by_client,
+                      paid_in_month,
                       parse_date, parse_hours, parse_rate, payment_due_date,
                       same_month, sum_overdue, sum_unpaid)
 
@@ -102,7 +103,24 @@ def test_payment_due_date_is_14_days_by_default():
 
 
 def test_payment_due_date_with_other_terms():
-    assert payment_due_date(TODAY, 30) == date(2026, 12, 26)
+    assert payment_due_date(TODAY, 7) == date(2026, 12, 3)
+
+
+def test_next_working_day_keeps_a_weekday():
+    assert next_working_day(TODAY) == TODAY            # Thursday
+
+
+def test_next_working_day_moves_saturday_to_monday():
+    assert next_working_day(date(2026, 11, 28)) == date(2026, 11, 30)
+
+
+def test_next_working_day_moves_sunday_to_monday():
+    assert next_working_day(date(2026, 11, 29)) == date(2026, 11, 30)
+
+
+def test_due_date_on_a_weekend_moves_to_monday():
+    # 26 Nov + 30 days is Saturday 26 Dec, so pay by Monday 28 Dec
+    assert payment_due_date(TODAY, 30) == date(2026, 12, 28)
 
 
 def test_unpaid_invoice_after_due_date_is_overdue():

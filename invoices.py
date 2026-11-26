@@ -79,9 +79,21 @@ def same_month(day, today):
     return (day.year, day.month) == (today.year, today.month)
 
 
+def next_working_day(day):
+    """Move a date forward until it is a weekday (a recursive function).
+
+    Base case: Monday to Friday (weekday 0 to 4) is returned as it is.
+    Recursive case: a Saturday or Sunday calls this function again with
+    the next day, so Saturday -> Sunday -> Monday.
+    """
+    if day.weekday() < 5:
+        return day
+    return next_working_day(day + timedelta(days=1))
+
+
 def payment_due_date(issue_date, payment_days=PAYMENT_DAYS):
-    """The date the client must pay by."""
-    return issue_date + timedelta(days=payment_days)
+    """The date the client must pay by, never a Saturday or Sunday."""
+    return next_working_day(issue_date + timedelta(days=payment_days))
 
 
 def is_overdue(paid, due_date, today):

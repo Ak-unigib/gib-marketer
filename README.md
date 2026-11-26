@@ -61,5 +61,7 @@ python -m pytest -q
   mistake can be undone with *Mark as unpaid*.
 - **Keep it simple** – SQLite (no server), plain functions, plain text
   invoices.
+- **Recursion** – `next_working_day` in `invoices.py` calls itself to move
+  a due date that lands on a Saturday or Sunday to the next Monday.
 - **Testable dates** – the date is passed in as `today`, so tests can pick
   any date instead of using the clock.
