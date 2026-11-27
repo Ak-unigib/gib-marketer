@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import customtkinter as ctk
 
-from invoices import money, owed_by_client
+from invoices import STATUSES, money, owed_by_client, totals_by_status
 from sample_data import load_sample_data
 
 ctk.set_appearance_mode("light")
@@ -523,8 +523,39 @@ class HoursPage(Page):
         self.app.refresh_all()
 
 
-FILTERS = {"All": None, "Unpaid": ("Due", "Overdue"), "Overdue": ("Overdue",),
-           "Paid": ("Paid",)}
+FILTERS = {"All": None, "Paid": ("Paid",), "Due": ("Due",),
+           "Overdue": ("Overdue",), "Unpaid": ("Due", "Overdue")}
+
+# what each status means, shown on the Invoices page
+STATUS_MEANING = {"Paid": "The client has paid",
+                  "Due": "Not paid yet, but not late",
+                  "Overdue": "Not paid, and past the due date"}
+
+
+class StatusBox(ctk.CTkFrame):
+    """A coloured box with how many invoices have one status.
+
+    Clicking it shows only those invoices in the table.
+    """
+
+    def __init__(self, parent, status, on_click):
+        text_colour, background = STATUS[status]
+        super().__init__(parent, fg_color=background, corner_radius=12,
+                         border_width=1, border_color=text_colour,
+                         cursor="hand2")
+        self.title = label(self, f"●  {status}", 15, True, text_colour)
+        self.title.pack(anchor="w", padx=16, pady=(10, 0))
+        self.count = label(self, "", 20, True, text_colour)
+        self.count.pack(anchor="w", padx=16)
+        self.meaning = label(self, STATUS_MEANING[status], 11,
+                             colour=text_colour)
+        self.meaning.pack(anchor="w", padx=16, pady=(0, 10))
+        for widget in (self, self.title, self.count, self.meaning):
+            widget.bind("<Button-1>", lambda _event: on_click(status))
+
+    def show(self, count, amount):
+        self.count.configure(text=f"{plural(count, 'invoice')}  ·  "
+                                  f"{money(amount)}")
 
 
 class InvoicesPage(Page):
@@ -545,21 +576,33 @@ class InvoicesPage(Page):
                                justify="left")
         self.rate_note.grid(row=0, column=2, sticky="s", padx=16, pady=2)
 
+        boxes = ctk.CTkFrame(self, fg_color="transparent")
+        boxes.pack(fill="x", padx=30, pady=(16, 0))
+        self.status_boxes = {}
+        for column, status in enumerate(STATUSES):
+            boxes.grid_columnconfigure(column, weight=1, uniform="status")
+            box = StatusBox(boxes, status, self.set_filter)
+            box.grid(row=0, column=column, sticky="ew",
+                     padx=(0 if column == 0 else 14, 0))
+            self.status_boxes[status] = box
+
         panel = card(self)
-        panel.pack(fill="both", expand=True, padx=30, pady=(20, 12))
+        panel.pack(fill="both", expand=True, padx=30, pady=(16, 12))
         top = ctk.CTkFrame(panel, fg_color="transparent")
-        top.pack(fill="x", padx=20, pady=(16, 8))
-        label(top, "All invoices", 16, True).pack(side="left")
+        top.pack(fill="x", padx=20, pady=(14, 6))
+        self.table_title = label(top, "All invoices", 16, True)
+        self.table_title.pack(side="left")
+        self.filter_name = "All"
         self.filter = ctk.CTkSegmentedButton(
-            top, values=list(FILTERS), command=lambda _: self.refresh(),
+            top, values=list(FILTERS),
+            command=lambda value: self.set_filter(value.split(" (")[0]),
             font=font(12), height=32, selected_color=THEME["accent"],
             selected_hover_color=THEME["accent_hover"],
             unselected_color=THEME["bg"], unselected_hover_color=THEME["line"],
             fg_color=THEME["bg"], text_color=THEME["text"])
-        self.filter.set("All")
         self.filter.pack(side="right")
-        frame, self.table = make_table(panel, INVOICE_COLUMNS, height=8)
-        frame.pack(fill="both", expand=True, padx=16, pady=(0, 16))
+        frame, self.table = make_table(panel, INVOICE_COLUMNS, height=6)
+        frame.pack(fill="both", expand=True, padx=16, pady=(0, 14))
 
         buttons = ctk.CTkFrame(self, fg_color="transparent")
         buttons.pack(fill="x", padx=30, pady=(0, 22))
@@ -578,10 +621,30 @@ class InvoicesPage(Page):
                  f"an hour.\nClients have {self.repo.get_payment_days()} "
                  "days to pay.")
         today = self.app.today()
-        wanted = FILTERS[self.filter.get()]
-        invoices = [inv for inv in self.repo.list_invoices()
+        every = self.repo.list_invoices()
+        totals = totals_by_status(every, today)
+        for status, box in self.status_boxes.items():
+            box.show(*totals[status])
+
+        counts = {name: len(every) if wanted is None else
+                  sum(totals[status][0] for status in wanted)
+                  for name, wanted in FILTERS.items()}
+        names = [f"{name} ({counts[name]})" for name in FILTERS]
+        self.filter.configure(values=names)
+        self.filter.set(names[list(FILTERS).index(self.filter_name)])
+        title = "All invoices" if self.filter_name == "All" else \
+            f"{self.filter_name} invoices"
+        self.table_title.configure(text=title)
+
+        wanted = FILTERS[self.filter_name]
+        invoices = [inv for inv in every
                     if wanted is None or inv.status(today) in wanted]
         fill_table(self.table, invoice_rows(invoices, today))
+
+    def set_filter(self, name):
+        """Show only invoices with this status (or "All")."""
+        self.filter_name = name
+        self.refresh()
 
     def chosen(self):
         invoice_id = selected_id(self.table)

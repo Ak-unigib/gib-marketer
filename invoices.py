@@ -117,6 +117,23 @@ def invoice_status(paid, due_date, today):
     return "Due"
 
 
+STATUSES = ("Paid", "Due", "Overdue")
+
+
+def totals_by_status(invoices, today):
+    """How many invoices, and how much money, are Paid, Due and Overdue.
+
+    Returns {"Paid": (count, amount), "Due": (...), "Overdue": (...)}.
+    """
+    totals = {status: [0, 0] for status in STATUSES}
+    for inv in invoices:
+        status = invoice_status(inv.paid, inv.due_date, today)
+        totals[status][0] += 1
+        totals[status][1] += inv.total
+    return {status: (count, to_pennies(amount))
+            for status, (count, amount) in totals.items()}
+
+
 # ---------------------------------------------------------------- invoices
 
 def invoice_number(existing_count):

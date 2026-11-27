@@ -14,11 +14,12 @@ def is_overdue(paid, due, now):
     return now > due
 ```
 
-Save, then run `python -m pytest -q`: **7 failed, 72 passed**.
+Save, then run `python -m pytest -q`: **7 failed, 74 passed**.
 
-In the app (with sample data loaded), the paid Harbour Gym invoice turns red
-and says it is late, and the Overdue card goes from £250.00 (1 invoice late)
-to £450.00 (2 invoices late).
+In the app (with sample data loaded), open **Invoices**: the paid Harbour Gym
+invoice turns red and says it is late. The coloured boxes at the top show it
+best: **Paid: 0 invoices** and **Overdue: 2 invoices · £450.00**, when it
+should be Paid 1 and Overdue 1 · £250.00.
 
 ## Live: the 5 steps
 
@@ -34,8 +35,9 @@ to £450.00 (2 invoices late).
        return not paid and today > due_date
    ```
 
-4. **Run** – `python -m pytest -q`: **79 passed**. Open the app again:
-   Harbour Gym is green and Paid, and Overdue is back to £250.00.
+4. **Run** – `python -m pytest -q`: **81 passed**. Open the app again:
+   Harbour Gym is green and Paid, and the boxes show Paid 1 · £200.00 and
+   Overdue 1 · £250.00.
 5. **Explain** – "`not paid and` means the date only matters if the invoice
    hasn't been paid. The dashboard, the status column and the totals all use
    this one function, so fixing it once fixes everything (DRY)."

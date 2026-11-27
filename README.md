@@ -30,8 +30,19 @@ python -m pytest -q
 | Dashboard | Money owed, overdue invoices, hours this month, paid this month  |
 | Clients   | Add, edit and delete the businesses you work for                 |
 | Log hours | Record the work you did, for which client and how long           |
-| Invoices  | Turn unbilled hours into an invoice, mark it paid, export it     |
+| Invoices  | Paid / Due / Overdue boxes, filters, create, mark paid, export   |
 | Settings  | Change your hourly rate (old invoices keep their old rate)       |
+
+## Invoice statuses
+
+| Status  | Colour | Meaning                          |
+|---------|--------|----------------------------------|
+| Paid    | Green  | The client has paid              |
+| Due     | Yellow | Not paid yet, but not late       |
+| Overdue | Red    | Not paid, and past the due date  |
+
+Click a coloured box (or a filter button) on the Invoices page to see only
+those invoices.
 
 ## Files
 

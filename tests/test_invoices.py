@@ -10,7 +10,8 @@ from invoices import (check_name, days_late, hours_in_month, invoice_number,
                       is_overdue, money, next_working_day, owed_by_client,
                       paid_in_month,
                       parse_date, parse_hours, parse_rate, payment_due_date,
-                      same_month, sum_overdue, sum_unpaid)
+                      same_month, sum_overdue, sum_unpaid,
+                      totals_by_status)
 
 TODAY = date(2026, 11, 26)
 LAST_WEEK = date(2026, 11, 19)
@@ -152,6 +153,20 @@ def test_paid_invoice_is_zero_days_late():
 ])
 def test_invoice_status(paid, due, expected):
     assert invoice_status(paid, due, TODAY) == expected
+
+
+def test_totals_by_status_counts_each_group():
+    invoices = [FakeInvoice(200, True, NEXT_WEEK),
+                FakeInvoice(150, False, NEXT_WEEK),
+                FakeInvoice(250, False, LAST_WEEK),
+                FakeInvoice(100, False, LAST_WEEK)]
+    assert totals_by_status(invoices, TODAY) == {
+        "Paid": (1, 200), "Due": (1, 150), "Overdue": (2, 350)}
+
+
+def test_totals_by_status_with_no_invoices():
+    assert totals_by_status([], TODAY) == {
+        "Paid": (0, 0), "Due": (0, 0), "Overdue": (0, 0)}
 
 
 # ---------------------------------------------------------------- invoices
